@@ -43,6 +43,11 @@ public class ImGui : ModuleRules
 
 		PublicDefinitions.Add("IMGUI_USER_CONFIG=\"ImGuiConfig.h\"");
 
+		// PlayStation uses different C runtime time conversion APIs.
+		bool bIsPlayStation = Target.Platform.ToString() == "PS4" || Target.Platform.ToString() == "PS5";
+	
+		PrivateDefinitions.Add("IMPLOT_USE_PLAYSTATION_TIME_API=" + (bIsPlayStation ? "1" : "0"));
+
 		if (WithImPlot)
 		{
 			PublicDependencyModuleNames.Add("ImPlotLibrary");

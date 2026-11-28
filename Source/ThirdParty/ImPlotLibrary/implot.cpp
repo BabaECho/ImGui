@@ -197,6 +197,10 @@ You can read releases logs https://github.com/epezent/implot/releases for more d
 
 #include <stdlib.h>
 
+#if IMPLOT_USE_PLAYSTATION_TIME_API
+#include "Misc/DateTime.h"
+#endif
+
 // Support for pre-1.82 versions. Users on 1.82+ can use 0 (default) flags to mean "all corners" but in order to support older versions we are more explicit.
 #if (IMGUI_VERSION_NUM < 18102) && !defined(ImDrawFlags_RoundCornersAll)
 #define ImDrawFlags_RoundCornersAll ImDrawCornerFlags_All
@@ -952,13 +956,71 @@ inline int GetTimeStep(int max_divs, ImPlotTimeUnit unit) {
 
 ImPlotTime MkGmtTime(struct tm *ptm) {
     ImPlotTime t;
-#ifdef _WIN32
+
+#if IMPLOT_USE_PLAYSTATION_TIME_API
+
+    // Normalize the month, including values outside 0-11.
+    int64 Year = static_cast<int64>(ptm->tm_year) + 1900;
+    int64 Month = static_cast<int64>(ptm->tm_mon);
+
+    Year += Month / 12;
+    Month %= 12;
+
+    if (Month < 0) {
+        Month += 12;
+        --Year;
+    }
+
+    // FDateTime supports years 1 through 9999.
+    if (Year < 1 || Year > 9999) {
+        return t;
+    }
+
+    // Start at the beginning of the normalized month.
+    const FDateTime BaseDate(
+        static_cast<int32>(Year),
+        static_cast<int32>(Month + 1),
+        1);
+
+    // Apply the remaining time components as offsets.
+    const int64 UnixSeconds =
+        BaseDate.ToUnixTimestamp() +
+        (static_cast<int64>(ptm->tm_mday) - 1) * 86400LL +
+        static_cast<int64>(ptm->tm_hour) * 3600LL +
+        static_cast<int64>(ptm->tm_min) * 60LL +
+        static_cast<int64>(ptm->tm_sec);
+
+    // ImPlot does not support timestamps before the Unix epoch.
+    if (UnixSeconds < 0) {
+        return t;
+    }
+
+    const time_t Seconds = static_cast<time_t>(UnixSeconds);
+
+    // Protect against time_t overflow.
+    if (static_cast<int64>(Seconds) != UnixSeconds) {
+        return t;
+    }
+
+    // Normalize the output tm structure, as timegm normally does.
+    struct tm NormalizedTime = {};
+
+    if (gmtime_s(&Seconds, &NormalizedTime) == nullptr) {
+        return t;
+    }
+
+    *ptm = NormalizedTime;
+    t.S = Seconds;
+
+#elif defined(_WIN32)
     t.S = _mkgmtime(ptm);
 #else
     t.S = timegm(ptm);
 #endif
-    if (t.S < 0)
+    if (t.S < 0) {
         t.S = 0;
+    }
+
     return t;
 }
 
