@@ -1026,13 +1026,21 @@ ImPlotTime MkGmtTime(struct tm *ptm) {
 
 tm* GetGmtTime(const ImPlotTime& t, tm* ptm)
 {
-#ifdef _WIN32
-  if (gmtime_s(ptm, &t.S) == 0)
-    return ptm;
-  else
-    return nullptr;
+#if IMPLOT_USE_PLAYSTATION_TIME_API
+
+    return gmtime_s(&t.S, ptm);
+
+#elif defined(_WIN32)
+
+    if (gmtime_s(ptm, &t.S) == 0)
+        return ptm;
+    else
+        return nullptr;
+
 #else
-  return gmtime_r(&t.S, ptm);
+
+    return gmtime_r(&t.S, ptm);
+
 #endif
 }
 
@@ -1045,13 +1053,21 @@ ImPlotTime MkLocTime(struct tm *ptm) {
 }
 
 tm* GetLocTime(const ImPlotTime& t, tm* ptm) {
-#ifdef _WIN32
-  if (localtime_s(ptm, &t.S) == 0)
-    return ptm;
-  else
-    return nullptr;
+#if IMPLOT_USE_PLAYSTATION_TIME_API
+
+    return localtime_s(&t.S, ptm);
+
+#elif defined(_WIN32)
+
+    if (localtime_s(ptm, &t.S) == 0)
+        return ptm;
+    else
+        return nullptr;
+
 #else
+
     return localtime_r(&t.S, ptm);
+
 #endif
 }
 
